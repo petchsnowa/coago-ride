@@ -132,3 +132,44 @@ export function bangkokDate(value: Date | string = new Date()) {
     .toISOString()
     .slice(0, 10);
 }
+
+export const faceConsentVersion = "2026-12-11";
+export const faceStartSchema = z
+  .object({
+    requestId: z.uuid(),
+    profileVersion: z.number().int().nonnegative(),
+    consentVersion: z.literal(faceConsentVersion),
+  })
+  .strict();
+export const faceSessionSchema = z
+  .object({
+    id: z.uuid(),
+    sessionId: z.uuid(),
+    region: z.string(),
+    expiresAt: z.string().datetime(),
+    credentials: z
+      .object({
+        accessKeyId: z.string(),
+        secretAccessKey: z.string(),
+        sessionToken: z.string(),
+        expiration: z.string().datetime(),
+      })
+      .strict(),
+  })
+  .strict();
+export const faceStatusSchema = z
+  .object({
+    available: z.boolean(),
+    required: z.boolean(),
+    consentVersion: z.literal(faceConsentVersion),
+    verifiedPortraitId: z.uuid().nullable(),
+  })
+  .strict();
+export const faceCompleteSchema = z.object({ id: z.uuid() }).strict();
+export const faceResultSchema = z
+  .object({
+    id: z.uuid(),
+    status: z.enum(["pending", "passed", "failed"]),
+    portraitId: z.uuid().nullable(),
+  })
+  .strict();

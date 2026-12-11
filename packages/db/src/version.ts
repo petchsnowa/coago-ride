@@ -1,2 +1,2 @@
-export const currentMigrationCount = 12;
-export const currentAppTableCount = 19;
+export const currentMigrationCount = 13;
+export const currentAppTableCount = 20;

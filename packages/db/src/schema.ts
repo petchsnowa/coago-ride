@@ -499,3 +499,38 @@ export const notificationOutbox = pgTable(
     check("notification_attempts", sql`${t.attempts} between 0 and 3`),
   ],
 );
+
+export const faceLivenessChecks = pgTable(
+  "face_liveness_checks",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    requestId: uuid("request_id").notNull(),
+    sessionId: uuid("session_id").unique(),
+    state: text("state").notNull().default("creating"),
+    profileVersion: integer("profile_version").notNull(),
+    boundVersion: integer("bound_version"),
+    portraitId: uuid("portrait_id").references(() => privateUploads.id),
+    consentVersion: text("consent_version").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("face_owner_request_idx").on(t.userId, t.requestId),
+    index("face_created_idx").on(t.createdAt),
+    check(
+      "face_state",
+      sql`${t.state} in ('creating','pending','checking','passed','failed')`,
+    ),
+    check("face_profile_version", sql`${t.profileVersion}>=0`),
+    check(
+      "face_passed_evidence",
+      sql`${t.state}<>'passed' or (${t.portraitId} is not null and ${t.verifiedAt} is not null)`,
+    ),
+  ],
+);

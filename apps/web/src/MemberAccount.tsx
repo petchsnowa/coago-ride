@@ -1,3 +1,4 @@
+import FaceEnrollment from "./FaceEnrollment";
 import NotificationPreferences from "./NotificationPreferences";
 import { imageForUpload } from "./privateImageUpload";
 import DriverLicenseForm from "./DriverLicenseForm";
@@ -82,7 +83,9 @@ function AccountForm({ csrf }: { csrf: string }) {
       throw Error(
         d.error === "conflict"
           ? "ข้อมูลเปลี่ยนแล้ว กรุณาโหลดหน้าใหม่"
-          : "ทำรายการไม่ได้ กรุณาตรวจข้อมูลหรือรอระบบพร้อม",
+          : d.error === "liveness_required"
+            ? "ต้องถ่ายและผ่าน Liveness ใหม่ก่อนส่งข้อมูลสมาชิก"
+            : "ทำรายการไม่ได้ กรุณาตรวจข้อมูลหรือรอระบบพร้อม",
       );
     return d;
   }
@@ -118,7 +121,7 @@ function AccountForm({ csrf }: { csrf: string }) {
     purpose: string,
     set: (id: string) => void,
   ) {
-    if (!file || busy) return;
+    if (!file || busy) return false;
     setBusy(true);
     setMessage("");
     try {
@@ -136,8 +139,10 @@ function AccountForm({ csrf }: { csrf: string }) {
       if (!r.ok) throw Error("อัปโหลดไม่ได้ กรุณาตรวจที่เก็บรูปหรือขนาดไฟล์");
       set((await r.json()).id);
       setMessage("อัปโหลดรูปแล้ว ต้องกดส่งข้อมูลอีกครั้ง");
+      return true;
     } catch (e) {
       setMessage((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -274,9 +279,18 @@ function AccountForm({ csrf }: { csrf: string }) {
             />
           </label>
         </div>
-        {file("รูปถ่ายใบหน้าปัจจุบัน", "portrait", profile.portraitId, (id) =>
-          setProfile((p) => ({ ...p, portraitId: id })),
-        )}
+        <FaceEnrollment
+          csrf={csrf}
+          version={profile.version}
+          portraitId={profile.portraitId}
+          disabled={busy || !ready || !consent}
+          onCapture={(file) =>
+            upload(file, "portrait", (id) =>
+              setProfile((p) => ({ ...p, portraitId: id })),
+            )
+          }
+          onVerified={(id) => setProfile((p) => ({ ...p, portraitId: id }))}
+        />
         {file("รูปเอกสารยืนยันตัวตน", "document", profile.documentId, (id) =>
           setProfile((p) => ({ ...p, documentId: id })),
         )}

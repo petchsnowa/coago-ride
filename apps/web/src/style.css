@@ -1528,3 +1528,47 @@ button.secondary {
 .form-grid > button {
   align-self: end;
 }
+
+.camera-portrait {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1rem;
+  margin: 1rem 0;
+  min-width: 0;
+}
+.camera-portrait video,
+.camera-preview {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--onyx);
+  margin: 1rem auto;
+}
+.camera-portrait video {
+  transform: scaleX(-1);
+}
+.camera-portrait video[hidden] {
+  display: none;
+}
+.face-liveness {
+  margin: 1rem 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.face-liveness button {
+  white-space: normal;
+}
+.face-liveness .amplify-button--primary {
+  background: var(--onyx);
+  color: var(--porcelain);
+}
+.face-liveness .amplify-button--primary:hover {
+  background: var(--mustard);
+  color: var(--onyx);
+}
+.face-liveness :is(.amplify-button, .amplify-text, .amplify-heading) {
+  font-family: inherit;
+}

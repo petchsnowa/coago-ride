@@ -7,10 +7,13 @@
     "build": "wrangler deploy --dry-run --outdir dist"
   },
   "dependencies": {
+    "@aws-sdk/client-rekognition": "3.1186.0",
+    "@aws-sdk/client-sts": "3.1186.0",
     "@coago/contracts": "workspace:*",
     "@coago/db": "workspace:*",
+    "@smithy/fetch-http-handler": "5.8.1",
+    "drizzle-orm": "0.45.4",
     "hono": "4.13.17",
-    "zod": "4.6.7",
-    "drizzle-orm": "0.45.4"
+    "zod": "4.6.7"
   }
 }
