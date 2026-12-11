@@ -23,9 +23,11 @@ export default function MemberReview({ csrf }: { csrf: string }) {
       throw Error(
         d.error === "self_review_forbidden"
           ? "ผู้ดูแลอนุมัติข้อมูลของตนเองไม่ได้"
-          : d.error === "conflict"
-            ? "ข้อมูลเปลี่ยน กรุณาโหลดล่าสุด"
-            : "ทำรายการไม่ได้ กรุณาตรวจสิทธิ์หรือการตั้งค่าระบบ",
+          : d.error === "liveness_required"
+            ? "สมาชิกยังไม่มีผล Liveness ที่ผูกกับข้อมูลชุดนี้ จึงอนุมัติไม่ได้"
+            : d.error === "conflict"
+              ? "ข้อมูลเปลี่ยน กรุณาโหลดล่าสุด"
+              : "ทำรายการไม่ได้ กรุณาตรวจสิทธิ์หรือการตั้งค่าระบบ",
       );
     return d;
   }
@@ -145,6 +147,13 @@ export default function MemberReview({ csrf }: { csrf: string }) {
       {selected && (
         <div className="admin-confirm">
           <h3>ข้อมูลตรวจสอบ</h3>
+          {kind === "profiles" && (
+            <p>
+              {selected.livenessVerified === true
+                ? "Liveness: มีผลผ่านจากผู้ให้บริการ (ยังต้องเทียบกับเอกสาร)"
+                : "Liveness: ยังไม่มีผลตรวจอัตโนมัติ ห้ามถือว่าการถ่ายกล้องคือผ่าน Liveness"}
+            </p>
+          )}
           {Object.entries(selected)
             .filter(([k]) =>
               [

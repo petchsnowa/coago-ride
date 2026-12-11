@@ -1,4 +1,5 @@
-import { validEvidenceImage } from "./image";
+import { faceProofRequired } from "../face/provider";
+import { savePrivateImage, UploadError } from "./private-storage";
 import { issueRoadProof } from "./road-proof";
 import { adminCookie, managedAdminSession } from "../admin-auth/session";
 import { Hono } from "hono";
@@ -108,65 +109,23 @@ export function membershipRoutes() {
     const purpose = z
       .enum(["portrait", "document", "vehicle", "plate", "license"])
       .parse(c.req.param("purpose"));
-    if (!c.env.PRIVATE_DOCUMENTS)
-      return c.json({ error: "private_storage_unavailable" }, 503);
-    const key = await dataKey(c.env.MEMBER_DATA_KEY),
-      bytes = new Uint8Array(await c.req.arrayBuffer()),
-      mime = c.req.header("Content-Type");
-    if (bytes.length > 524288 || !validEvidenceImage(bytes, mime))
-      return c.json({ error: "invalid_image" }, 400);
-    const id = crypto.randomUUID(),
-      objectKey = `private/${owner(c)}/${id}`;
+    if (
+      purpose === "portrait" &&
+      (c.env.FACE_LIVENESS_ENABLED === "true" || faceProofRequired(c.env))
+    )
+      return c.json({ error: "liveness_required" }, 403);
     try {
-      return await withDatabase(databaseUrl(c.env), async (db) =>
-        db.transaction(async (tx) => {
-          await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtextextended(${"uploads:" + owner(c)},0))`,
-          );
-          await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtextextended('uploads:global',0))`,
-          );
-          const global = (
-            await tx.execute(
-              sql`SELECT coalesce(sum(size),0)::bigint AS bytes,count(*) FILTER(WHERE created_at>now()-interval '1 day')::int AS daily FROM private_uploads`,
-            )
-          ).rows[0];
-          if (
-            Number(global.bytes) + bytes.length > 6 * 1024 * 1024 * 1024 ||
-            Number(global.daily) >= 2500
-          )
-            return c.json({ error: "storage_limit" }, 429);
-          const count = (
-            await tx.execute(
-              sql`SELECT count(*)::int AS n,count(*) FILTER(WHERE created_at>now()-interval '1 day')::int AS daily FROM private_uploads WHERE owner_id=${owner(c)}`,
-            )
-          ).rows[0];
-          if (Number(count.n) >= 100 || Number(count.daily) >= 25)
-            return c.json({ error: "upload_limit" }, 429);
-          await c.env.PRIVATE_DOCUMENTS!.put(
-            objectKey,
-            await seal(key, bytes, objectKey),
-            { httpMetadata: { contentType: "application/octet-stream" } },
-          );
-          try {
-            await tx.insert(privateUploads).values({
-              id,
-              ownerId: owner(c),
-              purpose,
-              objectKey,
-              contentType: mime!,
-              size: bytes.length,
-            });
-          } catch (e) {
-            await c.env.PRIVATE_DOCUMENTS!.delete(objectKey);
-            throw e;
-          }
-          return c.json({ id }, 201);
-        }),
+      const saved = await savePrivateImage(
+        c.env,
+        owner(c),
+        purpose,
+        new Uint8Array(await c.req.arrayBuffer()),
+        c.req.header("Content-Type") ?? "",
       );
-    } catch (error) {
-      await c.env.PRIVATE_DOCUMENTS!.delete(objectKey).catch(() => {});
-      throw error;
+      return c.json({ id: saved.id }, 201);
+    } catch (e) {
+      if (e instanceof UploadError) return c.json({ error: e.code }, e.status);
+      throw e;
     }
   });
   app.get("/uploads/:id", async (c) => {
@@ -430,6 +389,11 @@ export function membershipRoutes() {
           [input.portraitId, "portrait"],
           [input.documentId, "document"],
         ]);
+        const proof = await tx.execute(
+          sql`UPDATE face_liveness_checks SET bound_version=${input.version + 1} WHERE user_id=${id} AND portrait_id=${input.portraitId}::uuid AND state='passed' AND profile_version=${input.version} AND bound_version IS NULL AND verified_at>now()-interval '15 minutes' RETURNING id`,
+        );
+        if (faceProofRequired(c.env) && !proof.rows.length)
+          return c.json({ error: "liveness_required" }, 403);
         const values = {
           data: await seal(key, encode(input), `profile:${id}`),
           documentLast4: input.documentNumber.slice(-4),
@@ -680,6 +644,15 @@ export function membershipRoutes() {
         return c.json({
           id,
           ...data,
+          ...(kind === "profiles"
+            ? {
+                livenessVerified: !!(
+                  await tx.execute(
+                    sql`SELECT id FROM face_liveness_checks WHERE user_id=${user} AND portrait_id=${String(data.portraitId)}::uuid AND state='passed'`,
+                  )
+                ).rows.length,
+              }
+            : {}),
           status: row.status,
           version: row.version,
         });
@@ -758,6 +731,25 @@ export function membershipRoutes() {
           row.expiresOn < bangkokDate()
         )
           return c.json({ error: "license_expired" }, 409);
+        if (
+          kind === "profiles" &&
+          input.decision === "approved" &&
+          faceProofRequired(c.env)
+        ) {
+          const data = await decode<{ portraitId: string }>(
+            await dataKey(c.env.MEMBER_DATA_KEY),
+            row.data,
+            `profile:${target}`,
+          );
+          if (
+            !(
+              await tx.execute(
+                sql`SELECT id FROM face_liveness_checks WHERE user_id=${target} AND portrait_id=${data.portraitId}::uuid AND state='passed' AND bound_version=${row.version}`,
+              )
+            ).rows.length
+          )
+            return c.json({ error: "liveness_required" }, 403);
+        }
         if (target === owner(c))
           return c.json({ error: "self_review_forbidden" }, 403);
         await tx

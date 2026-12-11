@@ -35,6 +35,10 @@ async function main() {
   mask(secret);
   mask(required("ROOT_ADMIN_EMAIL"));
   mask(required("MEMBER_DATA_KEY"));
+  if (process.env.FACE_LIVENESS_ACCESS_KEY_ID)
+    mask(process.env.FACE_LIVENESS_ACCESS_KEY_ID);
+  if (process.env.FACE_LIVENESS_SECRET_ACCESS_KEY)
+    mask(process.env.FACE_LIVENESS_SECRET_ACCESS_KEY);
   if (process.env.ORS_API_KEY) mask(process.env.ORS_API_KEY);
   if (process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN)
     mask(process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN);
@@ -219,6 +223,18 @@ async function main() {
         LINE_CHANNEL_SECRET: secret,
         ROOT_ADMIN_EMAIL: required("ROOT_ADMIN_EMAIL"),
         MEMBER_DATA_KEY: required("MEMBER_DATA_KEY"),
+        ...(process.env.FACE_LIVENESS_ACCESS_KEY_ID
+          ? {
+              FACE_LIVENESS_ACCESS_KEY_ID:
+                process.env.FACE_LIVENESS_ACCESS_KEY_ID,
+            }
+          : {}),
+        ...(process.env.FACE_LIVENESS_SECRET_ACCESS_KEY
+          ? {
+              FACE_LIVENESS_SECRET_ACCESS_KEY:
+                process.env.FACE_LIVENESS_SECRET_ACCESS_KEY,
+            }
+          : {}),
         ...(process.env.LINE_MESSAGING_CHANNEL_ACCESS_TOKEN
           ? {
               LINE_MESSAGING_CHANNEL_ACCESS_TOKEN:

@@ -161,3 +161,7 @@ pg ตั้ง connection timeout 1.5 วินาที, server statement time
 ## ใบขับขี่ ประกาศหารถ และสถานะเดินทาง
 
 ชุดต่อจาก PR17 เพิ่มการตรวจใบขับขี่ผู้ขับ ประกาศหารถอิสระ ภาพรวมปลายทาง รายงานสถานะเดินทางและแผนที่จุดรับ–ส่ง พร้อมคิวแจ้งเตือน LINE แบบ opt-in ที่ปิดเป็นค่าเริ่มต้น. Schema ปัจจุบัน12migrations/19appTables. ใช้ `pnpm test:community:integration` และอ่าน [ขั้นตอนใช้งาน/อัปเกรด/ตั้งค่า LINE](docs/community-safety-and-journeys.md). ธีมหลัก Porcelain/Onyx/LimeMoss/Mustard; LIFF/RichMenuยังรอท้ายสุด.
+
+## ถ่ายใบหน้าตอนสมัครและ Liveness
+
+ช่องใบหน้าใช้กล้องโดยไม่มี file picker สำหรับทั้งผู้แชร์รถและผู้โดยสาร. Camera-only/manual review ใช้ได้เมื่อ private storage พร้อมและไม่อ้างว่าผ่าน Liveness. เพิ่มทางเชื่อม automatic Amazon Rekognition แบบปิดไว้ก่อน; serverตรวจผลและผูกreferenceกับowner/profile version ไม่เชื่อclient flag. ไม่เปิดกล้อง/ตรวจซ้ำทุกครั้งที่login. Schemaปัจจุบัน13migrations/20tables. อ่าน [policy ข้อจำกัดและวิธีเปิดใช้](docs/camera-and-liveness.md); `pnpm test:face:integration` ใช้disposableDB/providerจำลองเท่านั้น.

@@ -1,3 +1,4 @@
+import { faceConfiguration } from "../../apps/api/src/face/provider";
 import { adminProvider } from "../../apps/api/src/admin-auth/provider";
 import { bootstrapConfig } from "./bootstrap";
 export const productionWorker = "coago-production";
@@ -48,10 +49,27 @@ export function productionWorkerSettings(env: NodeJS.ProcessEnv) {
       env.LINE_MESSAGING_PROVIDER_CONFIRMED !== "true")
   )
     throw new Error("PRODUCTION_MESSAGING_CONFIGURATION_REQUIRED");
+  if (
+    (env.FACE_LIVENESS_ENABLED === "true" ||
+      env.FACE_LIVENESS_REQUIRED === "true") &&
+    !faceConfiguration(env)
+  )
+    throw new Error("PRODUCTION_FACE_CONFIGURATION_REQUIRED");
   return {
     origin,
     vars: {
       ENVIRONMENT: "production",
+      FACE_LIVENESS_ENABLED:
+        env.FACE_LIVENESS_ENABLED === "true" ? "true" : "false",
+      FACE_LIVENESS_REQUIRED:
+        env.FACE_LIVENESS_ENABLED === "true" ||
+        env.FACE_LIVENESS_REQUIRED === "true"
+          ? "true"
+          : "false",
+      FACE_LIVENESS_COSTS_ACCEPTED:
+        env.FACE_LIVENESS_COSTS_ACCEPTED === "true" ? "true" : "false",
+      FACE_LIVENESS_REGION: env.FACE_LIVENESS_REGION ?? "",
+      FACE_LIVENESS_STREAM_ROLE_ARN: env.FACE_LIVENESS_STREAM_ROLE_ARN ?? "",
       LINE_MESSAGING_ENABLED:
         env.LINE_MESSAGING_ENABLED === "true" ? "true" : "false",
       LINE_MESSAGING_PROVIDER_CONFIRMED:

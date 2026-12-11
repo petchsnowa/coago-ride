@@ -1,3 +1,5 @@
+import type { FaceProvider } from "./face/provider";
+import { faceRoutes } from "./face/routes";
 import { notificationRoutes } from "./notifications/routes";
 import { dispatchNotification } from "./notifications/dispatch";
 import { wantedRoutes, publicWantedRoutes } from "./community/wanted";
@@ -37,6 +39,7 @@ export function createApp(
   discoveryDependencies: Partial<DiscoveryDependencies> = {},
   requestDependencies: Partial<RideRequestDependencies> = {},
   adminDependencies: Partial<AdminDependencies> = {},
+  faceProvider?: (env: Bindings) => FaceProvider,
 ) {
   const app = new Hono<{ Bindings: Bindings }>();
   app.use("*", async (c, next) => {
@@ -82,7 +85,7 @@ export function createApp(
       )
         return c.json({ error: "canonical_origin_required" }, 403);
       if (
-        /^\/api\/(?:trips|ride-requests|admin|membership|wanted|journeys|notifications)(?:\/|$)/.test(
+        /^\/api\/(?:trips|ride-requests|admin|membership|wanted|journeys|notifications|face)(?:\/|$)/.test(
           c.req.path,
         )
       )
@@ -143,6 +146,7 @@ export function createApp(
       return c.json(readySchema.parse({ status: "unavailable" }), 503);
     }
   });
+  app.route("/api/face", faceRoutes(faceProvider));
   app.route("/api/notifications", notificationRoutes());
   app.route("/api/wanted", wantedRoutes());
   app.route("/api/journeys", journeyRoutes());
